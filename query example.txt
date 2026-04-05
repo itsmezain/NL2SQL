@@ -1,0 +1,19 @@
+Aggregation → "What is the average CGPA of students per department?"
+
+HAVING → "Which departments have more than 3 students with CGPA above 8.5?"
+
+Window Function → "Rank students by placement package within each department"
+
+Subquery → "List students whose CGPA is above the department average"
+
+Multi-JOIN → "Show students with pending fees who are currently active in any course"
+
+LEFT JOIN → "Find all students who have NOT been placed yet"
+
+EXISTS → "Which scholarship holders scored A+ in Machine Learning?"
+
+Date Filter → "List faculty who joined after 2015 and have a PhD"
+
+CASE WHEN → "Classify students as Excellent / Good / Average based on CGPA"
+
+CTE → "Find the top-earning placed student from each program"
