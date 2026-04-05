@@ -139,6 +139,7 @@ celerybeat.pid
 .envrc
 .venv
 env/
+nl2sql/
 venv/
 ENV/
 env.bak/
