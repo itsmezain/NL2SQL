@@ -43,7 +43,7 @@ class SessionComponent:
                     request=SessionCreationRequest(base_url=base_url)
                 )
                 if response.status_code == 500:
-                    st.toast(body=st.markdown(response.error_message), icon="❌")
+                    st.toast(body=response.error_message, icon="❌")
                 else:
                     st.toast(body=f"Session: {response.session_name} created successfully", icon="🥳")
                 return response

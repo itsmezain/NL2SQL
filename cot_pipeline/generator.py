@@ -61,7 +61,7 @@ class _OllamaClient:
             },
         }
         resp = self._requests.post(
-            f"{self.base_url}/api/generate", json=payload, timeout=180
+            f"{self.base_url}/api/generate", json=payload, timeout=600
         )
         resp.raise_for_status()
         return resp.json().get("response", "").strip()

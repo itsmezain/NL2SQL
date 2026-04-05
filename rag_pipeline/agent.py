@@ -211,25 +211,45 @@ class RAGAgent(BaseLineAgent):
     # Override __call__ to intercept /query
     # -----------------------------------------------------------------------
 
-    def __call__(self, command: str) -> Any:
+    def __call__(self, question: str = None, input_dataframe=None, server_mode=False, command: str = None) -> Any:
         """
         Route commands:
-          /query    → CoT+RAG generator (our implementation)
-          /analyse  → PremSQL BaseLineAgent analyser worker
-          /plot     → PremSQL BaseLineAgent plot worker
-          /followup → PremSQL BaseLineAgent followup worker
-        """
-        command = command.strip()
+          /query    -> CoT+RAG generator (our implementation)
+          /analyse  -> PremSQL BaseLineAgent analyser worker
+          /plot     -> PremSQL BaseLineAgent plot worker
+          /followup -> PremSQL BaseLineAgent followup worker
 
-        if command.lower().startswith("/query"):
-            question = command[len("/query"):].strip()
-            if not question:
+        Accepts both 'question' kwarg (PremSQL server mode) and
+        positional 'command' (direct CLI usage) for compatibility.
+        """
+        # Support both calling conventions
+        text = question or command or ""
+        text = text.strip()
+
+        if server_mode:
+            if self.route_worker_kwargs is not None:
+                kwargs = self.route_worker_kwargs.get("plot", None)
+                kwargs = (
+                    {"plot_image": False}
+                    if kwargs is None
+                    else {**kwargs, "plot_image": False}
+                )
+                self.route_worker_kwargs["plot"] = kwargs
+
+        if text.lower().startswith("/query"):
+            q = text[len("/query"):].strip()
+            if not q:
                 print("[RAGAgent] Empty question after /query")
                 return RAGQueryResponse(_EmptyResult())
-            return self._rag_cot_query(question)
+            output = self._rag_cot_query(q)
+            # In server mode, convert to AgentOutput + push history
+            if server_mode:
+                return self._cot_result_to_agent_output(output, text)
+            return output
 
-        # Everything else goes to PremSQL's own workers unchanged
-        return super().__call__(command)
+        # Everything else goes to PremSQL's parent __call__
+        return super().__call__(question=text, input_dataframe=input_dataframe, server_mode=server_mode)
+
 
     # -----------------------------------------------------------------------
     # /query handler
@@ -255,6 +275,48 @@ class RAGAgent(BaseLineAgent):
             print(f"[RAGAgent /query] WARNING Error: {cot_result.error}")
 
         return RAGQueryResponse(cot_result)
+
+    def _cot_result_to_agent_output(self, rag_response, original_question: str):
+        """Convert RAGQueryResponse to AgentOutput for server mode."""
+        from premsql.agents.models import AgentOutput, ExitWorkerOutput
+        import pandas as pd
+
+        cot = rag_response._cot
+
+        # Build output_dataframe dict in PremSQL format
+        output_df = None
+        if cot.query_result and len(cot.query_result) > 0:
+            try:
+                df = pd.DataFrame(cot.query_result)
+                output_df = {
+                    "columns": df.columns.tolist(),
+                    "data": df.to_dict(orient="list"),
+                }
+            except Exception:
+                pass
+
+        # Build ExitWorkerOutput first (needed for history)
+        exit_output = ExitWorkerOutput(
+            session_name=self.session_name,
+            question=original_question,
+            db_connection_uri=self.db_connection_uri,
+            route_taken="query",
+            sql_string=cot.final_sql or "",
+            sql_reasoning=(
+                f"CoT strategy: {cot.strategy_used}, "
+                f"LLM calls: {cot.num_llm_calls}, "
+                f"latency: {cot.latency_seconds}s, "
+                f"few-shot: {cot.few_shot_count}"
+            ),
+            sql_output_dataframe=output_df,
+            error_from_sql_worker=cot.error,
+        )
+
+        # Push to history
+        self.history.push(output=exit_output)
+
+        # Convert to AgentOutput
+        return self.convert_exit_output_to_agent_output(exit_output=exit_output)
 
 
 # ---------------------------------------------------------------------------

@@ -40,7 +40,7 @@ from rag_pipeline import RAGAgent
 # ─────────────────────────────────────────────
 # Configuration
 # ─────────────────────────────────────────────
-OLLAMA_MODEL    = "deepseek-coder:6.7b"
+OLLAMA_MODEL    = "qwen3-coder-next:cloud"
 DB_PATH         = os.path.join(os.path.dirname(os.path.abspath(__file__)), "demo_university.db")
 DB_URI          = f"sqlite:///{DB_PATH}"
 SESSION_NAME    = "university_demo"
@@ -140,5 +140,5 @@ print(f"        RAG     : {'ENABLED' if FAISS_INDEX_DIR else 'DISABLED (no FAISS
 print(f"        CoT     : {COT_STRATEGY}")
 print()
 
-agent_server = AgentServer(agent=agent, port=AGENT_PORT)
+agent_server = AgentServer(agent=agent, port=AGENT_PORT, agent_factory=create_agent_for_db)
 agent_server.launch()
